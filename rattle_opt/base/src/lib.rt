@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! Proved `#![total]` Regime A scalar baseline kernel (`bimg_base`) for
+//! `bkaradzic/bimg` `imageRgba8LinearDownsample2x2`:
+//! exact integer 2x2 RGBA8 box filter `(a + b + c + d + 2) >> 2` with
+//! arbitrary stride (`src_pitch`, `dst_pitch`) and `1x1` / `1xN` / `Nx1` / odd-dimension handling.
+
+ghost { from native.List use get_or };
+
+#[inline(always)]
+pub fn box2d_scalar_chan(
+    src: &[u8],
+    r0: usize,
+    r1: usize,
+    x: usize,
+    xoff: usize,
+    c: usize,
+) -> u8
+    requires {
+        (c < 4)
+        × (xoff ≤ 4)
+        × (r0 + x * 8 + xoff + c < length src.now)
+        × (r1 + x * 8 + xoff + c < length src.now)
+    }
+    ensures { result ≡ specs.bimg_box2d_chan src.now r0 r1 x xoff c }
+{
+    let bx = x * 8 + c;
+    let s: u32 = (src[r0 + bx] as u32)
+        + (src[r0 + bx + xoff] as u32)
+        + (src[r1 + bx] as u32)
+        + (src[r1 + bx + xoff] as u32);
+    ((s + 2) >> 2) as u8
+}
+
+#[inline(never)]
+pub fn rgba8_linear_downsample2x2_base(
+    src: &[u8],
+    dst: &mut [u8],
+    width: usize,
+    height: usize,
+    src_pitch: usize,
+    dst_pitch: usize,
+)
+    requires {
+        (1 ≤ width) × (width ≤ 65536)
+        × (1 ≤ height) × (height ≤ 65536)
+        × (width * 4 ≤ src_pitch) × (src_pitch ≤ 262144)
+        × (specs.bimg_dst_dim width * 4 ≤ dst_pitch) × (dst_pitch ≤ 262144)
+        × (height * src_pitch ≤ length src.now)
+        × (specs.bimg_dst_dim height * dst_pitch ≤ length dst.old)
+    }
+    ensures len { length dst.new ≡ length dst.old }
+    ensures noop { (width ≡ 1) → (height ≡ 1) → dst.new ≡ dst.old }
+    ensures pixels {
+        (1 < width ⊎ 1 < height)
+        → (y x c : ℕ)
+        → y < specs.bimg_dst_dim height
+        → x < specs.bimg_dst_dim width
+        → c < 4
+        → get_or dst.new (y * dst_pitch + x * 4 + c) 0
+            ≡ specs.bimg_box2d_pixel src.now width height src_pitch x y c
+    }
+{
+    if width == 1 && height == 1 {
+        return;
+    }
+
+    let dw: usize = if width > 1 { width / 2 } else { 1 };
+    let dh: usize = if height > 1 { height / 2 } else { 1 };
+    let xoff: usize = if width > 1 { 4 } else { 0 };
+    let yoff: usize = if height > 1 { src_pitch } else { 0 };
+
+    let mut y: usize = 0;
+    'loop_y: while y < dh {
+        let r0: usize = (y * 2) * src_pitch;
+        let r1: usize = r0 + yoff;
+        let out_row: usize = y * dst_pitch;
+        let mut x: usize = 0;
+        'loop_x: while x < dw {
+            let o: usize = out_row + x * 4;
+            dst[o] = box2d_scalar_chan(src, r0, r1, x, xoff, 0);
+            dst[o + 1] = box2d_scalar_chan(src, r0, r1, x, xoff, 1);
+            dst[o + 2] = box2d_scalar_chan(src, r0, r1, x, xoff, 2);
+            dst[o + 3] = box2d_scalar_chan(src, r0, r1, x, xoff, 3);
+            x += 1;
+        }
+        y += 1;
+    }
+}
+
+#[test]
+fn test_base_2x2_and_edges()
+    panics_only_if { ⊤ }
+{
+    // Exact rounding test: sums 0..1020 with all mod-4 residues
+    let src: [u8; 16] = [
+        0, 1, 2, 3,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+    ];
+    let mut dst: [u8; 4] = [0xAA; 4];
+    rgba8_linear_downsample2x2_base(&src, &mut dst, 2, 2, 8, 4);
+    assert!(dst[0] == 0);
+    assert!(dst[1] == 0);
+    assert!(dst[2] == 1);
+    assert!(dst[3] == 1);
+
+    // 1x1 must be a no-op
+    let mut dst1: [u8; 4] = [0x5A; 4];
+    rgba8_linear_downsample2x2_base(&src, &mut dst1, 1, 1, 4, 4);
+    assert!(dst1[0] == 0x5A);
+}

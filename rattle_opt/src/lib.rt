@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI FFI bridge (`bimg_bridge`) exporting proved `bimg_base` and `bimg_opt`
+//! kernels into `libbimg_rattle.so` for direct C++ parity and benchmark verification.
+
+use bimg_base::rgba8_linear_downsample2x2_base;
+use bimg_opt::rgba8_linear_downsample2x2_opt;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bimg_rattle_rgba8_linear_downsample2x2_base(
+    src: &[u8],
+    dst: &mut [u8],
+    width: usize,
+    height: usize,
+    src_pitch: usize,
+    dst_pitch: usize,
+) -> i32 {
+    if width < 1 || width > 65536 || height < 1 || height > 65536 {
+        return -1;
+    }
+    if src_pitch < width * 4 || src_pitch > 262144 {
+        return -1;
+    }
+    let dw: usize = if width > 1 { width / 2 } else { 1 };
+    let dh: usize = if height > 1 { height / 2 } else { 1 };
+    if dst_pitch < dw * 4 || dst_pitch > 262144 {
+        return -1;
+    }
+    if height * src_pitch > src.len() || dh * dst_pitch > dst.len() {
+        return -1;
+    }
+    rgba8_linear_downsample2x2_base(src, dst, width, height, src_pitch, dst_pitch);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bimg_rattle_rgba8_linear_downsample2x2_opt(
+    src: &[u8],
+    dst: &mut [u8],
+    width: usize,
+    height: usize,
+    src_pitch: usize,
+    dst_pitch: usize,
+) -> i32 {
+    if width < 1 || width > 65536 || height < 1 || height > 65536 {
+        return -1;
+    }
+    if src_pitch < width * 4 || src_pitch > 262144 {
+        return -1;
+    }
+    let dw: usize = if width > 1 { width / 2 } else { 1 };
+    let dh: usize = if height > 1 { height / 2 } else { 1 };
+    if dst_pitch < dw * 4 || dst_pitch > 262144 {
+        return -1;
+    }
+    if height * src_pitch > src.len() || dh * dst_pitch > dst.len() {
+        return -1;
+    }
+    rgba8_linear_downsample2x2_opt(src, dst, width, height, src_pitch, dst_pitch);
+    0
+}

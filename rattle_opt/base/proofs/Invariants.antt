@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: BSD-2-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.bimg_base.crate.given use rgba8_linear_downsample2x2_base-given
+from Rattle.bimg_base.specs use bimg_box2d_pixel
+from native.List use get_or, length
+from std.Path use ◌≡◌
+
+abbrev pub rgba8_linear_downsample2x2_base {𝓁} : rgba8_linear_downsample2x2_base-given {𝓁, _}
+rgba8_linear_downsample2x2_base = record {
+  loop_y = λ now.
+    (now.y ≤ now.dh)
+    × (length now.dst.old ≡ length now.args.dst.old)
+    × ((yy xx cc : ℕ) → yy < now.y → xx < now.dw → cc < 4
+       → get_or now.dst.old (yy * now.dst_pitch + xx * 4 + cc) 0
+           ≡ bimg_box2d_pixel now.src.now now.width now.height now.src_pitch xx yy cc);
+  loop_y-measure = λ now. now.dh - now.y;
+  loop_x = λ now.
+    (now.x ≤ now.dw)
+    × (length now.dst.old ≡ length now.args.dst.old)
+    × ((yy xx cc : ℕ) → yy < now.y → xx < now.dw → cc < 4
+       → get_or now.dst.old (yy * now.dst_pitch + xx * 4 + cc) 0
+           ≡ bimg_box2d_pixel now.src.now now.width now.height now.src_pitch xx yy cc)
+    × ((xx cc : ℕ) → xx < now.x → cc < 4
+       → get_or now.dst.old (now.y * now.dst_pitch + xx * 4 + cc) 0
+           ≡ bimg_box2d_pixel now.src.now now.width now.height now.src_pitch xx now.y cc);
+  loop_x-measure = λ now. now.dw - now.x;
+}

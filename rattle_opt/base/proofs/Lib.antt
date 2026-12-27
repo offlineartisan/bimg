@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: BSD-2-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.bimg_base.crate.needs use
+    rgba8_linear_downsample2x2_base-box2d_scalar_chan-dst-4-requires-goal
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.dsp_core.specs.Lemmas.GridIndex use idx2d_lt
+from native.List use elements, length, lengths
+from std.Logic use inl, inr
+from std.Path use ap, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (with_elements, elements, lengths)
+
+pub rgba8_linear_downsample2x2_base-box2d_scalar_chan-dst-4-requires {𝓁} :
+    rgba8_linear_downsample2x2_base-box2d_scalar_chan-dst-4-requires-goal {𝓁}
+rgba8_linear_downsample2x2_base-box2d_scalar_chan-dst-4-requires known =
+    let col : ℕ = known.loop_x.x * 8 + known.if-width-gt1-2.xoff + 3 in
+    let hcol : col < known.args.src_pitch =
+        elim known.if-width-gt1.branch [
+          inl w1 ↦ elim known.if-width-gt1-2.branch [
+            inl w2 ↦ omega (w1.dw.is, w1.dw-is, w2.xoff-is, known.loop_x-test.is, known.requires)
+          | inr w2 ↦ absurd (omega (w1.if-width-gt1.is, w2.if-width-gt1-2.is))
+          ]
+        | inr w1 ↦ elim known.if-width-gt1-2.branch [
+            inl w2 ↦ absurd (omega (w1.if-width-gt1.is, w2.if-width-gt1-2.is))
+          | inr w2 ↦ omega (w1.dw-is, w2.xoff-is, known.loop_x-test.is, known.requires)
+          ]
+        ] in
+    let hxoff : known.if-width-gt1-2.xoff ≤ 4 =
+        elim known.if-width-gt1-2.branch [
+          inl w2 ↦ omega w2.xoff-is
+        | inr w2 ↦ omega w2.xoff-is
+        ] in
+    let hr1 : known.r1.result + col < length known.args.src.now =
+        elim known.if-height-gt1.branch [
+          inl h1 ↦ elim known.if-height-gt1-2.branch [
+            inl h2 ↦
+              let row_lt : known.loop_y.y * 2 + 1 < known.args.height =
+                  omega (h1.dh.is, h1.dh-is, known.loop_y-test.is, known.requires) in
+              let b = idx2d_lt col (known.loop_y.y * 2 + 1) known.args.src_pitch known.args.height hcol row_lt in
+              omega (b, h2.yoff-is, known.r0.is, known.r1.is, known.requires)
+          | inr h2 ↦ absurd (omega (h1.if-height-gt1.is, h2.if-height-gt1-2.is))
+          ]
+        | inr h1 ↦ elim known.if-height-gt1-2.branch [
+            inl h2 ↦ absurd (omega (h1.if-height-gt1.is, h2.if-height-gt1-2.is))
+          | inr h2 ↦
+              let h_eq1 : known.args.height ≡ 1 = omega (h1.if-height-gt1.is, known.requires) in
+              let h_mul : known.args.height * known.args.src_pitch ≡ 1 * known.args.src_pitch =
+                  ap (λ n. n * known.args.src_pitch) h_eq1 in
+              let hy0 : known.loop_y.y ≡ 0 = omega (h1.dh-is, known.loop_y-test.is) in
+              let hr0 : known.r0.result ≡ 0 = known.r0.is ∙ ap (λ n. (n * 2) * known.args.src_pitch) hy0 ∙ omega in
+              omega (h_mul, hr0, h2.yoff-is, known.r1.is, hcol, known.requires)
+          ]
+        ] in
+    (omega, hxoff, omega (hr1, known.r1.is), omega hr1)

@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: BSD-2-Clause
+-- Specifications for `bimg_base` exact integer 2x2 RGBA8 box downsampling (Regime A).
+
+from Prim.Native.Nat use max, ℕ, ◌*◌, ◌+◌, ◌/◌
+from native.Bool use ltb
+from native.List use get_or
+from std.Bool use cond
+from std.List use List
+
+abbrev pub bimg_dst_dim : ℕ → ℕ
+bimg_dst_dim d = max 1 (d / 2)
+
+abbrev pub bimg_xoff : ℕ → ℕ
+bimg_xoff w = cond (ltb 1 w) 4 0
+
+abbrev pub bimg_yoff : ℕ → ℕ → ℕ
+bimg_yoff h src_pitch = cond (ltb 1 h) src_pitch 0
+
+abbrev pub bimg_box2d_chan : List ℕ → (r0 r1 x xoff c : ℕ) → ℕ
+bimg_box2d_chan src r0 r1 x xoff c =
+    (get_or src (r0 + x * 8 + c) 0
+     + get_or src (r0 + x * 8 + xoff + c) 0
+     + get_or src (r1 + x * 8 + c) 0
+     + get_or src (r1 + x * 8 + xoff + c) 0
+     + 2) / 4
+
+abbrev pub bimg_box2d_pixel : List ℕ → (w h src_pitch x y c : ℕ) → ℕ
+bimg_box2d_pixel src w h src_pitch x y c =
+    let r0 = (y * 2) * src_pitch in
+    let r1 = r0 + bimg_yoff h src_pitch in
+    bimg_box2d_chan src r0 r1 x (bimg_xoff w) c
